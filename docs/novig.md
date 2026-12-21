@@ -23,7 +23,9 @@ Read-only. Host `https://api.novig.com` (v3). Client: `clients.novig_get` / `nov
 - `ref`: FILL / FEE → `fillId`; SETTLEMENT → **`marketId`** (not positionId).
 - `FORWARDING` = cash into a trade-credit wallet, for the part of a credit bet the credit doesn't cover. `CREDIT` = inflows (most likely credit-wallet payouts; undocumented).
 - `MAKER_CREDIT` (ref = fillId) is a rebate: subtracted from that fill's fee.
-- Normalize: DEPOSIT/WITHDRAWAL → deposit/withdrawal; FILL/FEE/MAKER_CREDIT of a visible fill and SETTLEMENT of a visible market are skipped (fills and settlements carry them); other FILL/FEE/SETTLEMENT and FORWARDING/CREDIT → `untracked_bet`; any other kind fails the rebuild.
+- Since 2026-12-17 a parlay's FILL / SETTLEMENT `ref` is its instrument (one per set of legs, shared by parlays on the same legs; settled once per instrument); earlier rows carry the `parlay_id` (changelog 2026-12-20).
+- Spec kinds (openapi-v3 `TransactionKind`, checked 2026-12-21): the above plus `TRANSFER_IN`/`TRANSFER_OUT` (subaccount fund/defund), `CREDIT_RECLAIM`, `ADJUSTMENT`. None seen in real data yet.
+- Normalize: DEPOSIT/WITHDRAWAL → deposit/withdrawal; TRANSFER_IN/OUT → `transfer` (money put in, like a deposit); FILL/FEE/MAKER_CREDIT of a visible fill and SETTLEMENT of a visible market are skipped (fills and settlements carry them); other FILL/FEE/SETTLEMENT and FORWARDING/CREDIT/CREDIT_RECLAIM/ADJUSTMENT → `untracked_bet`. Any other kind is booked as `untracked_bet` and listed on Data health (`novig_unknown_kinds`), never fatal: map it in `NOVIG_*`.
 
 ## Fees
 - Charged at the fill, never on winnings (support page "Fees on Novig"; the ledger's FEE rows share the fill's timestamp). Pregame straights and maker fills pay nothing.

@@ -681,11 +681,16 @@ def test_novig_ledger_kinds():
                     ("t7", "untracked_bet", 6_000_000), ("t8", "withdrawal", -20_000_000)]
 
 
-def test_novig_unknown_ledger_kind_fails():
+def test_novig_spec_kinds_and_unknown_kind_is_not_fatal():
     def edit(pages):
-        pages[3][2]["items"].append({"transactionId": "tx", "kind": "ADJUSTMENT", "amount": "1", "ref": "x", "ts": 1})
-    with pytest.raises(ValueError, match="ADJUSTMENT"):
-        normalize.rebuild(novig_conn(edit))
+        pages[3][2]["items"] += [{"transactionId": f"x{i}", "kind": k, "amount": a, "ref": "x", "ts": i}
+                                 for i, (k, a) in enumerate((("ADJUSTMENT", "1"), ("CREDIT_RECLAIM", "-2"),
+                                                             ("TRANSFER_OUT", "-3"), ("REBATE", "4")), 1)]
+    conn = novig_conn(edit)
+    normalize.rebuild(conn)
+    rows = conn.execute("SELECT txn_id, kind FROM cash_ledger WHERE txn_id LIKE 'x%' ORDER BY txn_id").fetchall()
+    assert rows == [("x1", "untracked_bet"), ("x2", "untracked_bet"), ("x3", "transfer"), ("x4", "untracked_bet")]
+    assert normalize.novig_unknown_kinds(conn) == ["REBATE"]
 
 
 def test_novig_market_needs_two_outcomes():

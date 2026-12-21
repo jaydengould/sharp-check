@@ -42,7 +42,7 @@ UTC timestamps, money as integer micro-dollars. This is the planned schema. Upda
 
 ### `cash_ledger`
 - Columns: `venue, txn_id, ts, kind, amount`. Key: `(venue, txn_id, kind)`.
-- `kind` is one of `deposit | deposit_fee | withdrawal | bonus | perps_transfer | untracked_bet`. `amount` is signed: + means into the account.
+- `kind` is one of `deposit | deposit_fee | withdrawal | bonus | perps_transfer | transfer | untracked_bet` (`transfer` = Novig subaccount moves, counted as money put in). `amount` is signed: + means into the account.
 - Only movements reflected in the reported balance. Failed Kalshi and rejected Polymarket ones are skipped. Polymarket pending deposits count (already in `currentBalance`); pending withdrawals are skipped until completed (held as a reservation). Any other status, or an unknown Polymarket balance-change type, fails the rebuild.
 - `perps_transfer`: Kalshi moves between predictions and perps (perps are out of scope, so this is cash leaving or entering). Pending transfers count, because the reported balance already includes them.
 - `data/manual_cash.csv` (gitignored, columns `venue,date,kind,amount,note`) adds cash the APIs don't expose. Kind `bonus` is booked; `perps_bonus` is kept for the record and skipped. Tests never read it; only the CLI passes its path.

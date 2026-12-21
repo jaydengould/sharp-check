@@ -363,8 +363,9 @@ def derive_bets(conn, allocs=None):
 
 NOVIG_PER_DOLLAR = 100  # a Novig contract pays 1¢ (docs: concepts/money); fills store $1-contract equivalents
 NOVIG_TRACKED = {"FILL": "fill", "FEE": "fill", "MAKER_CREDIT": "fill", "SETTLEMENT": "market"}  # ledger `ref`
-NOVIG_UNTRACKED = {"FORWARDING", "CREDIT"}  # cash into / out of trade-credit wallets (dev relations, 2026-11-17)
-NOVIG_CASH = {"DEPOSIT": "deposit", "WITHDRAWAL": "withdrawal"}
+# cash into / out of trade-credit wallets (dev relations, 2026-11-17); a credit clawback; a manual correction
+NOVIG_UNTRACKED = {"FORWARDING", "CREDIT", "CREDIT_RECLAIM", "ADJUSTMENT"}
+NOVIG_CASH = {"DEPOSIT": "deposit", "WITHDRAWAL": "withdrawal", "TRANSFER_IN": "transfer", "TRANSFER_OUT": "transfer"}
 
 
 def novig_iso(ms):
@@ -408,7 +409,8 @@ def novig_fills(conn):
 
 def novig_cash(conn):
     """Deposits and withdrawals; ledger rows of fills and positions we itemize are skipped (fills and settlements
-    carry that cash); every other bet row is untracked_bet. An unmapped kind fails the rebuild."""
+    carry that cash); every other bet row is untracked_bet. An unmapped kind is booked as untracked_bet too (the ledger
+    still reconciles) and listed by novig_unknown_kinds, so a new Novig kind never stops the rebuild."""
     markets = novig_markets(conn)
     visible = [f for f in records(conn, "novig", ("/v3/portfolio/fills",), "items") if f["marketId"] in markets]
     seen = {"fill": {f["fillId"] for f in visible}, "market": {f["marketId"] for f in visible}}
@@ -418,11 +420,15 @@ def novig_cash(conn):
             continue
         if kind in NOVIG_CASH:
             row_kind = NOVIG_CASH[kind]
-        elif kind in NOVIG_TRACKED or kind in NOVIG_UNTRACKED:
-            row_kind = "untracked_bet"
         else:
-            raise ValueError(f"Novig transaction {t['transactionId']}: unhandled kind {kind}")
+            row_kind = "untracked_bet"
         yield ("novig", t["transactionId"], novig_iso(t["ts"]), row_kind, micros(t["amount"]))
+
+
+def novig_unknown_kinds(conn):
+    """Ledger kinds novig_cash doesn't map (booked as untracked_bet). Reported on Data health; map them in NOVIG_*."""
+    known = NOVIG_TRACKED.keys() | NOVIG_UNTRACKED | NOVIG_CASH.keys()
+    return sorted({t["kind"] for t in records(conn, "novig", ("/v3/account/transactions",), "items")} - known)
 
 
 NOVIG_GRADE = {"WIN": ONE, "LOSS": 0}
@@ -948,6 +954,8 @@ if __name__ == "__main__":
     for code, n in pm_other.items():
         if not classify.pm_expected_other(code):
             print(f"polymarket market_type other: {code}={n}")
+    for kind in novig_unknown_kinds(conn):
+        print(f"novig      unknown ledger kind {kind}, booked as untracked_bet (see Data health)")
     for market, outcome in novig_payout_mismatches(conn):
         print(f"novig      payout mismatch: {market} {outcome} (see Data health)")
     for m in novig_markets(conn).values():

@@ -213,7 +213,7 @@ def own_money(conn, venue):
     open_cost = conn.execute("SELECT COALESCE(SUM(stake), 0) FROM bets WHERE venue = ? AND status = 'open'",
                              (venue,)).fetchone()[0]
     put_in = conn.execute("SELECT COALESCE(SUM(amount), 0) FROM cash_ledger WHERE venue = ?"
-                          " AND kind IN ('deposit', 'withdrawal', 'perps_transfer')", (venue,)).fetchone()[0]
+                          " AND kind IN ('deposit', 'withdrawal', 'perps_transfer', 'transfer')", (venue,)).fetchone()[0]
     return reported_cash(conn, venue) + open_cost - locked_bonus(conn, venue) - put_in
 
 
