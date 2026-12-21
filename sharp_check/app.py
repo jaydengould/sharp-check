@@ -630,6 +630,8 @@ def data_tab(conn):
             rows.append(("Novig", "ledger", "OK" if abs(gap) <= reconcile.TOLERANCE else "MISMATCH", usd(gap)))
         rows += [("Novig", f"payout {m[:8]}… {o}", "MISMATCH", "vs Novig's position")
                  for m, o in normalize.novig_payout_mismatches(conn)]
+        rows += [("Novig", f"ledger kind {k}", "UNKNOWN", "booked as untracked bet")
+                 for k in normalize.novig_unknown_kinds(conn)]
         out.append(table(("Venue", "Check", "Status", "Computed − reported"), rows))
         out.append(html.P("Novig: no quote history, so no CLV or spread, and not in the line shop.", className="note"))
         diff = habits.bankroll_check(conn)
